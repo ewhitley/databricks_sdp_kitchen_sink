@@ -1,0 +1,27 @@
+# Demo 02 — configuration-driven (metaprogrammed) Python pipeline.
+resources:
+  pipelines:
+    config_driven:
+      name: "SDP Kitchen Sink | 02 config-driven cohorts (Python + YAML)"
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.cohorts.name}
+      serverless: true
+      channel: CURRENT
+      root_path: ../src/pipelines/02_config_driven
+      libraries:
+        - glob:
+            include: ../src/pipelines/02_config_driven/transformations/**
+      environment:
+        dependencies:
+          # Shared, unit-tested library (built from src/lib on every deploy)
+          - ../src/lib/dist/*.whl
+      configuration:
+        config_dir: ${workspace.file_path}/config
+        claims_schema_fqn: ${var.catalog}.${resources.schemas.claims.name}
+        raw_schema_fqn: ${var.catalog}.${resources.schemas.raw.name}
+      event_log:
+        catalog: ${var.catalog}
+        schema: ${resources.schemas.ops.name}
+        name: event_log_config_driven
+      tags:
+        module: "02_config_driven"

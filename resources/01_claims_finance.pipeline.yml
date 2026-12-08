@@ -1,0 +1,25 @@
+# Demo 01 — SQL-first claims + financial analytics pipeline.
+resources:
+  pipelines:
+    claims_finance:
+      name: "SDP Kitchen Sink | 01 claims & finance (SQL)"
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.claims.name}
+      serverless: true
+      channel: CURRENT
+      root_path: ../src/pipelines/01_claims_finance
+      libraries:
+        - glob:
+            include: ../src/pipelines/01_claims_finance/transformations/**
+      # Configuration values are available to SQL as ${key} and to Python via spark.conf.get("key").
+      configuration:
+        claims_source_table: samples.healthverity.claims_sample_synthetic
+        date_shift_years: "5"
+        landing_path: /Volumes/${var.catalog}/${resources.schemas.raw.name}/${resources.volumes.landing.name}
+      # Publish the event log as a UC table -> data quality / lineage / cost dashboards are just SQL.
+      event_log:
+        catalog: ${var.catalog}
+        schema: ${resources.schemas.ops.name}
+        name: event_log_claims_finance
+      tags:
+        module: "01_claims_finance"

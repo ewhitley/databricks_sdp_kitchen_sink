@@ -1,0 +1,41 @@
+# Unity Catalog schemas + landing volume for the demo.
+# In `mode: development`, DAB prefixes schema names per developer so teammates never collide.
+# Pipelines reference these by `${resources.schemas.<key>.name}`, never by literal name.
+resources:
+  schemas:
+    raw:
+      catalog_name: ${var.catalog}
+      name: ${var.schema_prefix}_raw
+      comment: "Synthetic source data + landing volume (Epic events, notes, provider snapshots)."
+    claims:
+      catalog_name: ${var.catalog}
+      name: ${var.schema_prefix}_claims
+      comment: "Demo 01: claims + financial analytics (SQL-first SDP)."
+    cohorts:
+      catalog_name: ${var.catalog}
+      name: ${var.schema_prefix}_cohorts
+      comment: "Demo 02: configuration-driven (YAML) pipeline: reference data, rules, research cohorts."
+    research:
+      catalog_name: ${var.catalog}
+      name: ${var.schema_prefix}_research
+      comment: "Demo 03: Epic registration events -> research candidate matching and outreach."
+    clinical_ai:
+      catalog_name: ${var.catalog}
+      name: ${var.schema_prefix}_clinical_ai
+      comment: "Demo 04: AI in the pipeline: note fact extraction, de-identification, patient clustering."
+    bi:
+      catalog_name: ${var.catalog}
+      name: ${var.schema_prefix}_bi
+      comment: "Serving layer: governed UC views for the dashboard and Genie space (one schema, many sources)."
+    ops:
+      catalog_name: ${var.catalog}
+      name: ${var.schema_prefix}_ops
+      comment: "Pipeline event logs (data quality + lineage + cost observability)."
+
+  volumes:
+    landing:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.raw.name}
+      name: landing
+      volume_type: MANAGED
+      comment: "Files that 'arrive' from source systems: Epic events, clinical notes, provider roster snapshots."

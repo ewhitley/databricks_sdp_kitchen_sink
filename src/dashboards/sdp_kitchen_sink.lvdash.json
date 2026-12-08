@@ -1,0 +1,1581 @@
+{
+  "datasets": [
+    {
+      "name": "ds_kpis",
+      "displayName": "Headline KPIs",
+      "queryLines": [
+        "SELECT * FROM headline_kpis"
+      ]
+    },
+    {
+      "name": "ds_fin",
+      "displayName": "Monthly finance",
+      "queryLines": [
+        "SELECT service_month, payer_type, claim_type, department, affiliation, total_allowed, total_charge, claims, patients FROM finance_monthly WHERE service_month IS NOT NULL"
+      ]
+    },
+    {
+      "name": "ds_var",
+      "displayName": "Contract variance",
+      "queryLines": [
+        "SELECT payer_type, claim_type, department, cast(year(service_month) AS STRING) AS contract_year, service_month, actual_allowed, expected_allowed, variance FROM contract_variance WHERE contract_id IS NOT NULL"
+      ]
+    },
+    {
+      "name": "ds_cost",
+      "displayName": "Condition cost drivers",
+      "queryLines": [
+        "SELECT icd10_category, sum(patients) AS patients, sum(total_allowed) AS total_allowed, try_divide(sum(total_allowed), sum(patients)) AS allowed_per_patient FROM condition_cost_drivers WHERE total_allowed IS NOT NULL GROUP BY icd10_category ORDER BY total_allowed DESC NULLS LAST LIMIT 15"
+      ]
+    },
+    {
+      "name": "ds_funnel",
+      "displayName": "Recruitment funnel",
+      "queryLines": [
+        "SELECT cohort, stage_order, stage, sum(n) AS patient_trial_pairs FROM (SELECT cohort, stack(5, 1, '1 matched', cohort_members_matched, 2, '2 eligible', eligible, 3, '3 eligible + opted in', eligible_opted_in, 4, '4 eligible + upcoming visit', eligible_with_upcoming_visit, 5, '5 queued for outreach', queued_for_outreach) AS (stage_order, stage, n) FROM recruitment_funnel) GROUP BY cohort, stage_order, stage ORDER BY stage_order"
+      ]
+    },
+    {
+      "name": "ds_excl",
+      "displayName": "Exclusion reasons",
+      "queryLines": [
+        "SELECT cohort, reason, patients FROM exclusion_reasons ORDER BY patients DESC"
+      ]
+    },
+    {
+      "name": "ds_queue",
+      "displayName": "Outreach queue",
+      "queryLines": [
+        "SELECT queue_rank, cohort, nct_id, brief_title, patient_name, phone, age, sex, department, appointment_ts, coordinator_queue, score, score_explanation, trial_summary FROM outreach_queue ORDER BY score DESC, appointment_ts LIMIT 200"
+      ]
+    },
+    {
+      "name": "ds_trials",
+      "displayName": "Recruiting trials",
+      "queryLines": [
+        "SELECT cohort, nct_id, brief_title, relevant_to_cohort, relevance_reason, plain_language_summary FROM recruiting_trials ORDER BY cohort, relevant_to_cohort DESC"
+      ]
+    },
+    {
+      "name": "ds_acc",
+      "displayName": "AI extraction accuracy",
+      "queryLines": [
+        "SELECT model_endpoint, field, notes_scored, accuracy FROM ai_extraction_accuracy ORDER BY accuracy"
+      ]
+    },
+    {
+      "name": "ds_seg",
+      "displayName": "Patient segments",
+      "queryLines": [
+        "SELECT segment_id, persona, persona_description, patients, mean_age, mean_claims, mean_er_visit_days, mean_allowed_usd, pct_diabetes, pct_depression, pct_copd FROM patient_segments ORDER BY patients DESC"
+      ]
+    },
+    {
+      "name": "ds_dq",
+      "displayName": "Data quality (latest run)",
+      "queryLines": [
+        "WITH latest AS (SELECT pipeline, max_by(update_id, event_time) AS update_id FROM data_quality_results GROUP BY pipeline) SELECT d.pipeline, d.dataset, d.expectation, sum(d.passed_records) AS passed_records, sum(d.failed_records) AS failed_records, try_divide(sum(d.failed_records), sum(d.passed_records) + sum(d.failed_records)) AS failure_rate FROM data_quality_results d JOIN latest l ON d.pipeline = l.pipeline AND d.update_id = l.update_id GROUP BY ALL ORDER BY failed_records DESC"
+      ]
+    },
+    {
+      "name": "ds_runs",
+      "displayName": "Pipeline runs",
+      "queryLines": [
+        "SELECT pipeline, started_at, duration_seconds, final_state FROM pipeline_runs WHERE final_state IS NOT NULL ORDER BY started_at DESC LIMIT 40"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "finance",
+      "displayName": "Finance",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "fin-title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Claims & financial analytics\n",
+                "\n",
+                "Built by **pipeline 01 (SQL)**: typed claims with quality rules, provider history from monthly snapshots (SCD2), point-in-time department attribution, and contract variance. *Synthetic/public sample data; dates shifted to the present.*"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-allowed",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [
+                    {
+                      "name": "allowed_last_12_months",
+                      "expression": "`allowed_last_12_months`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "allowed_last_12_months",
+                  "displayName": "Allowed, last 12 months",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Allowed, last 12 months",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-variance",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [
+                    {
+                      "name": "net_contract_variance_ytd",
+                      "expression": "`net_contract_variance_ytd`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "net_contract_variance_ytd",
+                  "displayName": "Net contract variance (YTD)",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Net contract variance (YTD)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-cohort",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [
+                    {
+                      "name": "patients_in_cohorts",
+                      "expression": "`patients_in_cohorts`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "patients_in_cohorts",
+                  "displayName": "Patients in research cohorts",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Patients in research cohorts",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "fin-trend",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_fin",
+                  "fields": [
+                    {
+                      "name": "monthly(service_month)",
+                      "expression": "DATE_TRUNC(\"MONTH\", `service_month`)"
+                    },
+                    {
+                      "name": "sum(total_allowed)",
+                      "expression": "SUM(`total_allowed`)"
+                    },
+                    {
+                      "name": "payer_type",
+                      "expression": "`payer_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "monthly(service_month)",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Month"
+                },
+                "y": {
+                  "fieldName": "sum(total_allowed)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Allowed",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "payer_type",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Payer"
+                }
+              },
+              "frame": {
+                "title": "Allowed amount by month and payer",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 7,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "fin-variance",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_var",
+                  "fields": [
+                    {
+                      "name": "payer_type",
+                      "expression": "`payer_type`"
+                    },
+                    {
+                      "name": "sum(variance)",
+                      "expression": "SUM(`variance`)"
+                    },
+                    {
+                      "name": "contract_year",
+                      "expression": "`contract_year`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "payer_type",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Payer"
+                },
+                "y": {
+                  "fieldName": "sum(variance)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Variance",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "contract_year",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Contract year"
+                }
+              },
+              "frame": {
+                "title": "Contract variance by payer and year (actual - expected)",
+                "showTitle": true
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 7,
+            "y": 5,
+            "width": 5,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "fin-dept",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_fin",
+                  "fields": [
+                    {
+                      "name": "department",
+                      "expression": "`department`"
+                    },
+                    {
+                      "name": "sum(total_allowed)",
+                      "expression": "SUM(`total_allowed`)"
+                    },
+                    {
+                      "name": "affiliation",
+                      "expression": "`affiliation`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(total_allowed)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Allowed",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "department",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "value"
+                    }
+                  },
+                  "displayName": "Department"
+                },
+                "color": {
+                  "fieldName": "affiliation",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Affiliation"
+                }
+              },
+              "frame": {
+                "title": "Allowed by department (point-in-time attribution)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 7,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "fin-cost",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_cost",
+                  "fields": [
+                    {
+                      "name": "icd10_category",
+                      "expression": "`icd10_category`"
+                    },
+                    {
+                      "name": "patients",
+                      "expression": "`patients`"
+                    },
+                    {
+                      "name": "total_allowed",
+                      "expression": "`total_allowed`"
+                    },
+                    {
+                      "name": "allowed_per_patient",
+                      "expression": "`allowed_per_patient`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "icd10_category",
+                    "displayName": "ICD-10"
+                  },
+                  {
+                    "fieldName": "patients",
+                    "displayName": "Patients"
+                  },
+                  {
+                    "fieldName": "total_allowed",
+                    "displayName": "Allowed",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "allowed_per_patient",
+                    "displayName": "Per patient",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Top conditions by allowed amount (3-char ICD-10)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 7,
+            "y": 11,
+            "width": 5,
+            "height": 7
+          }
+        }
+      ]
+    },
+    {
+      "name": "research",
+      "displayName": "Research recruitment",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "res-title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Research recruitment: Epic events to outreach queue\n",
+                "\n",
+                "Built by **pipeline 03**: Epic ADT events (Auto Loader, append flows), SCD2 demographics, SCD1 consent, live ClinicalTrials.gov studies with **LLM-parsed eligibility**, YAML-weighted scoring. PHI is **masked** and restricted patients are **filtered** by Unity Catalog unless you are in the PHI reader group."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-trials",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [
+                    {
+                      "name": "relevant_recruiting_trials",
+                      "expression": "`relevant_recruiting_trials`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "relevant_recruiting_trials",
+                  "displayName": "Relevant recruiting trials",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Relevant recruiting trials",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-pairs",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [
+                    {
+                      "name": "eligible_patient_trial_pairs",
+                      "expression": "`eligible_patient_trial_pairs`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "eligible_patient_trial_pairs",
+                  "displayName": "Eligible patient x trial pairs",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Eligible patient x trial pairs",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-visit",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [
+                    {
+                      "name": "eligible_patients_with_upcoming_visit",
+                      "expression": "`eligible_patients_with_upcoming_visit`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "eligible_patients_with_upcoming_visit",
+                  "displayName": "Eligible patients with a visit soon",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Eligible patients with a visit soon",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "res-funnel",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_funnel",
+                  "fields": [
+                    {
+                      "name": "stage",
+                      "expression": "`stage`"
+                    },
+                    {
+                      "name": "sum(patient_trial_pairs)",
+                      "expression": "SUM(`patient_trial_pairs`)"
+                    },
+                    {
+                      "name": "cohort",
+                      "expression": "`cohort`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "stage",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "alphabetical"
+                    }
+                  },
+                  "displayName": "Stage"
+                },
+                "y": {
+                  "fieldName": "sum(patient_trial_pairs)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Pairs"
+                },
+                "color": {
+                  "fieldName": "cohort",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Cohort"
+                }
+              },
+              "frame": {
+                "title": "Recruitment funnel by cohort (patient x trial pairs)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 7,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "res-excl",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_excl",
+                  "fields": [
+                    {
+                      "name": "sum(patients)",
+                      "expression": "SUM(`patients`)"
+                    },
+                    {
+                      "name": "reason",
+                      "expression": "`reason`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(patients)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Patients"
+                },
+                "y": {
+                  "fieldName": "reason",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "value"
+                    }
+                  },
+                  "displayName": "Reason"
+                }
+              },
+              "frame": {
+                "title": "Why candidates were excluded",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 7,
+            "y": 5,
+            "width": 5,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "res-queue",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_queue",
+                  "fields": [
+                    {
+                      "name": "queue_rank",
+                      "expression": "`queue_rank`"
+                    },
+                    {
+                      "name": "cohort",
+                      "expression": "`cohort`"
+                    },
+                    {
+                      "name": "nct_id",
+                      "expression": "`nct_id`"
+                    },
+                    {
+                      "name": "patient_name",
+                      "expression": "`patient_name`"
+                    },
+                    {
+                      "name": "phone",
+                      "expression": "`phone`"
+                    },
+                    {
+                      "name": "age",
+                      "expression": "`age`"
+                    },
+                    {
+                      "name": "department",
+                      "expression": "`department`"
+                    },
+                    {
+                      "name": "appointment_ts",
+                      "expression": "`appointment_ts`"
+                    },
+                    {
+                      "name": "coordinator_queue",
+                      "expression": "`coordinator_queue`"
+                    },
+                    {
+                      "name": "score",
+                      "expression": "`score`"
+                    },
+                    {
+                      "name": "score_explanation",
+                      "expression": "`score_explanation`"
+                    },
+                    {
+                      "name": "trial_summary",
+                      "expression": "`trial_summary`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "queue_rank",
+                    "displayName": "#"
+                  },
+                  {
+                    "fieldName": "cohort",
+                    "displayName": "Cohort"
+                  },
+                  {
+                    "fieldName": "nct_id",
+                    "displayName": "Trial"
+                  },
+                  {
+                    "fieldName": "patient_name",
+                    "displayName": "Patient"
+                  },
+                  {
+                    "fieldName": "phone",
+                    "displayName": "Phone"
+                  },
+                  {
+                    "fieldName": "age",
+                    "displayName": "Age"
+                  },
+                  {
+                    "fieldName": "department",
+                    "displayName": "Visit dept"
+                  },
+                  {
+                    "fieldName": "appointment_ts",
+                    "displayName": "Appointment"
+                  },
+                  {
+                    "fieldName": "coordinator_queue",
+                    "displayName": "Coordinator"
+                  },
+                  {
+                    "fieldName": "score",
+                    "displayName": "Score"
+                  },
+                  {
+                    "fieldName": "score_explanation",
+                    "displayName": "Why"
+                  },
+                  {
+                    "fieldName": "trial_summary",
+                    "displayName": "Plain-language trial summary"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Outreach queue (masked unless you are a PHI reader)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 12,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "res-trials",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_trials",
+                  "fields": [
+                    {
+                      "name": "cohort",
+                      "expression": "`cohort`"
+                    },
+                    {
+                      "name": "nct_id",
+                      "expression": "`nct_id`"
+                    },
+                    {
+                      "name": "brief_title",
+                      "expression": "`brief_title`"
+                    },
+                    {
+                      "name": "relevant_to_cohort",
+                      "expression": "`relevant_to_cohort`"
+                    },
+                    {
+                      "name": "relevance_reason",
+                      "expression": "`relevance_reason`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "cohort",
+                    "displayName": "Cohort"
+                  },
+                  {
+                    "fieldName": "nct_id",
+                    "displayName": "NCT"
+                  },
+                  {
+                    "fieldName": "brief_title",
+                    "displayName": "Title"
+                  },
+                  {
+                    "fieldName": "relevant_to_cohort",
+                    "displayName": "Relevant?"
+                  },
+                  {
+                    "fieldName": "relevance_reason",
+                    "displayName": "Reason"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Trials: is this study really for this cohort? (LLM judgment)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 19,
+            "width": 12,
+            "height": 7
+          }
+        }
+      ]
+    },
+    {
+      "name": "ai_quality",
+      "displayName": "AI & data quality",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "ai-title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# AI in the pipeline + data quality you can see\n",
+                "\n",
+                "Built by **pipeline 04**: LLM fact extraction from notes (scored against ground truth every run), `ai_mask` de-identification, a Unity Catalog model for patient segmentation with LLM-written personas. Data quality comes straight from the published **pipeline event logs**."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-acc",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [
+                    {
+                      "name": "mean_ai_extraction_accuracy",
+                      "expression": "`mean_ai_extraction_accuracy`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "mean_ai_extraction_accuracy",
+                  "displayName": "Mean AI extraction accuracy",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Mean AI extraction accuracy",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-deid",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpis",
+                  "fields": [
+                    {
+                      "name": "notes_deidentified",
+                      "expression": "`notes_deidentified`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "notes_deidentified",
+                  "displayName": "Notes de-identified",
+                  "format": {
+                    "type": "number-plain",
+                    "abbreviation": "compact",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "title": "Notes de-identified",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "ai-acc",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_acc",
+                  "fields": [
+                    {
+                      "name": "field",
+                      "expression": "`field`"
+                    },
+                    {
+                      "name": "avg(accuracy)",
+                      "expression": "AVG(`accuracy`)"
+                    },
+                    {
+                      "name": "model_endpoint",
+                      "expression": "`model_endpoint`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "field",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Field"
+                },
+                "y": {
+                  "fieldName": "avg(accuracy)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Accuracy",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "model_endpoint",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Model"
+                }
+              },
+              "frame": {
+                "title": "Extraction accuracy by field",
+                "showTitle": true
+              },
+              "mark": {
+                "layout": "group"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "ai-seg",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_seg",
+                  "fields": [
+                    {
+                      "name": "persona",
+                      "expression": "`persona`"
+                    },
+                    {
+                      "name": "patients",
+                      "expression": "`patients`"
+                    },
+                    {
+                      "name": "mean_age",
+                      "expression": "`mean_age`"
+                    },
+                    {
+                      "name": "mean_claims",
+                      "expression": "`mean_claims`"
+                    },
+                    {
+                      "name": "mean_allowed_usd",
+                      "expression": "`mean_allowed_usd`"
+                    },
+                    {
+                      "name": "pct_diabetes",
+                      "expression": "`pct_diabetes`"
+                    },
+                    {
+                      "name": "pct_depression",
+                      "expression": "`pct_depression`"
+                    },
+                    {
+                      "name": "persona_description",
+                      "expression": "`persona_description`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "persona",
+                    "displayName": "Persona"
+                  },
+                  {
+                    "fieldName": "patients",
+                    "displayName": "Patients"
+                  },
+                  {
+                    "fieldName": "mean_age",
+                    "displayName": "Mean age"
+                  },
+                  {
+                    "fieldName": "mean_claims",
+                    "displayName": "Claims"
+                  },
+                  {
+                    "fieldName": "mean_allowed_usd",
+                    "displayName": "Mean allowed",
+                    "format": {
+                      "type": "number-currency",
+                      "currencyCode": "USD",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "pct_diabetes",
+                    "displayName": "% DM"
+                  },
+                  {
+                    "fieldName": "pct_depression",
+                    "displayName": "% Dep"
+                  },
+                  {
+                    "fieldName": "persona_description",
+                    "displayName": "Description"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Patient segments (UC model + LLM personas)",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "ai-dq",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_dq",
+                  "fields": [
+                    {
+                      "name": "pipeline",
+                      "expression": "`pipeline`"
+                    },
+                    {
+                      "name": "dataset",
+                      "expression": "`dataset`"
+                    },
+                    {
+                      "name": "expectation",
+                      "expression": "`expectation`"
+                    },
+                    {
+                      "name": "passed_records",
+                      "expression": "`passed_records`"
+                    },
+                    {
+                      "name": "failed_records",
+                      "expression": "`failed_records`"
+                    },
+                    {
+                      "name": "failure_rate",
+                      "expression": "`failure_rate`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "pipeline",
+                    "displayName": "Pipeline"
+                  },
+                  {
+                    "fieldName": "dataset",
+                    "displayName": "Dataset"
+                  },
+                  {
+                    "fieldName": "expectation",
+                    "displayName": "Rule"
+                  },
+                  {
+                    "fieldName": "passed_records",
+                    "displayName": "Passed",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "failed_records",
+                    "displayName": "Failed",
+                    "format": {
+                      "type": "number-plain",
+                      "abbreviation": "compact",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "failure_rate",
+                    "displayName": "Failure rate",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Data quality: expectations in each pipeline's latest run",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 7,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "ai-runs",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_runs",
+                  "fields": [
+                    {
+                      "name": "pipeline",
+                      "expression": "`pipeline`"
+                    },
+                    {
+                      "name": "started_at",
+                      "expression": "`started_at`"
+                    },
+                    {
+                      "name": "duration_seconds",
+                      "expression": "`duration_seconds`"
+                    },
+                    {
+                      "name": "final_state",
+                      "expression": "`final_state`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "pipeline",
+                    "displayName": "Pipeline"
+                  },
+                  {
+                    "fieldName": "started_at",
+                    "displayName": "Started"
+                  },
+                  {
+                    "fieldName": "duration_seconds",
+                    "displayName": "Seconds"
+                  },
+                  {
+                    "fieldName": "final_state",
+                    "displayName": "State"
+                  }
+                ]
+              },
+              "frame": {
+                "title": "Recent pipeline updates",
+                "showTitle": true
+              }
+            }
+          },
+          "position": {
+            "x": 7,
+            "y": 11,
+            "width": 5,
+            "height": 8
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#FCFCFC",
+        "dark": "#1F272D"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#11171C"
+      },
+      "widgetBorderColor": {
+        "light": "#FFFFFF",
+        "dark": "#11171C"
+      },
+      "fontColor": {
+        "light": "#11171C",
+        "dark": "#E8ECF0"
+      },
+      "selectionColor": {
+        "light": "#2272B4",
+        "dark": "#8ACAFF"
+      },
+      "visualizationColors": [
+        "#0072B2",
+        "#E69F00",
+        "#009E73",
+        "#CC79A7",
+        "#56B4E9",
+        "#D55E00",
+        "#F0E442"
+      ],
+      "widgetHeaderAlignment": "LEFT"
+    }
+  }
+}

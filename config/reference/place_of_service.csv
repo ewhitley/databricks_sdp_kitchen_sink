@@ -1,0 +1,24 @@
+place_of_service_code,place_of_service_name,setting
+02,Telehealth (other than patient home),Virtual
+10,Telehealth in patient home,Virtual
+11,Office,Outpatient
+12,Home,Home
+19,Off campus outpatient hospital,Outpatient
+20,Urgent care facility,Outpatient
+21,Inpatient hospital,Inpatient
+22,On campus outpatient hospital,Outpatient
+23,Emergency room - hospital,Emergency
+24,Ambulatory surgical center,Outpatient
+31,Skilled nursing facility,Post-acute
+32,Nursing facility,Post-acute
+41,Ambulance - land,Transport
+49,Independent clinic,Outpatient
+50,Federally qualified health center,Outpatient
+53,Community mental health center,Outpatient
+55,Residential substance abuse treatment facility,Behavioral
+57,Non-residential substance abuse treatment facility,Behavioral
+65,End-stage renal disease treatment facility,Outpatient
+71,Public health clinic,Outpatient
+72,Rural health clinic,Outpatient
+81,Independent laboratory,Ancillary
+99,Other place of service,Other

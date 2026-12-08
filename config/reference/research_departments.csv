@@ -1,0 +1,7 @@
+department,coordinator_queue,irb_contact_policy
+Endocrinology,RC-ENDO,Approach at visit or MyChart message
+Primary Care,RC-PRIMARY,MyChart message only
+Cardiology,RC-CARDS,Approach at visit or MyChart message
+Pulmonology,RC-PULM,Approach at visit
+Behavioral Health,RC-BH,Clinician introduction required before contact
+Physical Medicine & Rehab,RC-PMR,Approach at visit

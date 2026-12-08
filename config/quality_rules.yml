@@ -1,0 +1,37 @@
+# =============================================================================
+# Data quality rules — applied by the config-driven pipeline as SDP expectations.
+#   action: warn  -> keep the row, record the violation in the event log
+#   action: drop  -> remove the row (and, if quarantine: true, route it to <table>_quarantine)
+#   action: fail  -> stop the update (use for "this must never happen" invariants)
+# Rules are plain SQL boolean expressions over the table's columns.
+# (Typing / basic validity checks live in the SQL claims pipeline; these are conformance rules.)
+# =============================================================================
+tables:
+  claim_lines_conformed:
+    quarantine: true
+    rules:
+      - name: plausible_age
+        expr: age_at_service BETWEEN 0 AND 110
+        action: drop
+        description: Year of birth parsed and the patient's age at service is plausible.
+      - name: icd10_format
+        expr: diagnosis_code IS NULL OR diagnosis_code RLIKE '^[A-Z][0-9][0-9A-Z]{1,5}$'
+        action: drop
+        description: ICD-10-CM codes are stored without the dot (e.g. E119).
+      - name: known_icd10_chapter
+        expr: icd10_chapter IS NOT NULL OR diagnosis_code IS NULL
+        action: warn
+        description: Code maps to a chapter in the icd10_chapters reference table.
+      - name: known_place_of_service
+        expr: place_of_service_name IS NOT NULL OR place_of_service_code IS NULL
+        action: warn
+      - name: allowed_not_above_charge
+        expr: line_allowed IS NULL OR line_charge IS NULL OR line_allowed <= line_charge
+        action: warn
+
+  reference_tables:
+    rules:
+      - name: reference_not_empty
+        expr: row_count > 0
+        action: fail
+        description: A seed file with zero rows means a broken deploy - stop immediately.

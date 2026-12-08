@@ -1,0 +1,21 @@
+# Serving layer — UC views for the dashboard + Genie space, published into one schema.
+resources:
+  pipelines:
+    bi_serving:
+      name: "SDP Kitchen Sink | 05 BI serving views"
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.bi.name}
+      serverless: true
+      channel: CURRENT
+      root_path: ../src/pipelines/05_bi_serving
+      libraries:
+        - glob:
+            include: ../src/pipelines/05_bi_serving/transformations/**
+      configuration:
+        claims_fqn: ${var.catalog}.${resources.schemas.claims.name}
+        cohorts_fqn: ${var.catalog}.${resources.schemas.cohorts.name}
+        research_fqn: ${var.catalog}.${resources.schemas.research.name}
+        clinical_ai_fqn: ${var.catalog}.${resources.schemas.clinical_ai.name}
+        ops_fqn: ${var.catalog}.${resources.schemas.ops.name}
+      tags:
+        module: "05_bi_serving"

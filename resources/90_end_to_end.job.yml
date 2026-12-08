@@ -1,0 +1,38 @@
+# One button: rebuild the entire demo from scratch (synthetic data -> every pipeline -> model).
+# Uses FULL REFRESH on the pipelines because setup rewrites the landing files.
+resources:
+  jobs:
+    end_to_end:
+      name: "SDP Kitchen Sink | 90 rebuild everything (end to end)"
+      description: "Setup data -> claims (SQL) -> config-driven cohorts -> train model -> clinical AI -> research recruitment."
+      tags:
+        module: "90_end_to_end"
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: setup_data
+          run_job_task:
+            job_id: ${resources.jobs.setup_demo_data.id}
+        - task_key: claims_finance
+          depends_on: [{task_key: setup_data}]
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.claims_finance.id}
+            full_refresh: true
+        - task_key: config_driven
+          depends_on: [{task_key: claims_finance}]
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.config_driven.id}
+            full_refresh: true
+        - task_key: train_segmentation
+          depends_on: [{task_key: claims_finance}]
+          run_job_task:
+            job_id: ${resources.jobs.train_patient_segmentation.id}
+        - task_key: clinical_ai
+          depends_on: [{task_key: train_segmentation}]
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.clinical_ai_pipeline.id}
+            full_refresh: true
+        - task_key: research_recruitment
+          depends_on: [{task_key: clinical_ai}, {task_key: config_driven}]
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.research_recruitment.id}
+            full_refresh: true

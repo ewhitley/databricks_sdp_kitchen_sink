@@ -1,0 +1,29 @@
+# Generates all synthetic data + UC governance functions. Run once before the pipelines
+# (the end-to-end job in 90_end_to_end.job.yml runs it for you).
+resources:
+  jobs:
+    setup_demo_data:
+      name: "SDP Kitchen Sink | 00 setup synthetic data"
+      description: "Creates synthetic patients, Epic events, clinical notes, provider roster snapshots, payer contracts and UC mask/filter functions."
+      tags:
+        module: "00_setup"
+      environments:
+        - environment_key: synth
+          spec:
+            environment_version: "4"
+            dependencies:
+              # Our shared wheel, built by `bundle deploy` from src/lib (see artifacts: in databricks.yml)
+              - ../src/lib/dist/*.whl
+              # Not preinstalled on serverless -> declared explicitly. Pin major for reproducibility.
+              - faker>=30,<40
+      tasks:
+        - task_key: generate
+          environment_key: synth
+          spark_python_task:
+            python_file: ../src/setup/setup_demo_data.py
+            parameters:
+              - --catalog=${var.catalog}
+              - --raw-schema=${resources.schemas.raw.name}
+              - --volume=${resources.volumes.landing.name}
+              - --phi-reader-group=${var.phi_reader_group}
+              - --reset=true

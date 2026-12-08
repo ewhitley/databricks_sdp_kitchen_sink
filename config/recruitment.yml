@@ -1,0 +1,18 @@
+# =============================================================================
+# Research-candidate scoring + outreach policy (used by the research pipeline).
+# Weights are additive points; see src/lib/kitchen_sink_lib/scoring.py (unit tested).
+# =============================================================================
+scoring:
+  weights:
+    dx_evidence_per_claim: 2        # points per qualifying diagnosis claim in the lookback window...
+    dx_evidence_cap: 10             # ...capped here
+    upcoming_appointment: 15        # an appointment in the outreach window = an in-person opportunity
+    appointment_in_recruiting_department: 10
+    research_opt_in: 25             # patient said "yes, contact me about research"
+    trial_site_in_patient_state: 10
+    expressed_research_interest_in_notes: 15   # extracted by AI from clinical notes
+  min_score_to_queue: 30
+
+outreach:
+  max_candidates_per_trial: 25
+  max_trials_per_cohort: 15          # ClinicalTrials.gov studies pulled per cohort (keeps LLM cost bounded)

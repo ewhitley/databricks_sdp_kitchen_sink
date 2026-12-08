@@ -1,0 +1,22 @@
+[project]
+name = "kitchen_sink_lib"
+version = "0.1.0"
+description = "Shared helpers for the SDP Kitchen Sink demo: YAML-driven pipeline config, research-candidate scoring, a ClinicalTrials.gov PySpark data source, and synthetic data generators."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+# Keep runtime deps EMPTY for pipelines: serverless SDP already ships PyYAML, requests, pandas.
+# Pinning them here could force pip to replace platform packages (slow, risky).
+dependencies = []
+
+[project.optional-dependencies]
+# Only the setup/simulator jobs need Faker. Install with: kitchen_sink_lib[synthetic]
+synthetic = ["faker>=30"]
+test = ["pytest>=8", "pyyaml>=6"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["kitchen_sink_lib"]

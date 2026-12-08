@@ -1,0 +1,38 @@
+# Demo 03 — Epic registration events -> research candidate matching -> governed outreach queue.
+resources:
+  pipelines:
+    research_recruitment:
+      name: "SDP Kitchen Sink | 03 research recruitment (Epic events, SQL + Python)"
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.research.name}
+      serverless: true
+      channel: CURRENT
+      root_path: ../src/pipelines/03_research_recruitment
+      libraries:
+        - glob:
+            include: ../src/pipelines/03_research_recruitment/transformations/**
+      environment:
+        dependencies:
+          - ../src/lib/dist/*.whl
+      configuration:
+        config_dir: ${workspace.file_path}/config
+        landing_path: /Volumes/${var.catalog}/${resources.schemas.raw.name}/${resources.volumes.landing.name}
+        raw_schema_fqn: ${var.catalog}.${resources.schemas.raw.name}
+        cohorts_schema_fqn: ${var.catalog}.${resources.schemas.cohorts.name}
+        clinical_ai_schema_fqn: ${var.catalog}.${resources.schemas.clinical_ai.name}
+        llm_endpoint: ${var.llm_endpoint}
+        outreach_window_days: ${var.outreach_window_days}
+        # One declared schema for every Epic feed (bronze flows share it -> no schema drift between feeds)
+        epic_event_schema: >-
+          event_id STRING, event_type STRING, event_ts STRING, source_system STRING, facility STRING,
+          patient STRUCT<mrn: STRING, name: STRUCT<given: STRING, family: STRING>, birth_date: STRING, sex: STRING,
+          phone: STRING, email: STRING, address: STRUCT<line: STRING, city: STRING, state: STRING, zip: STRING>,
+          preferred_language: STRING, confidentiality: STRING, deceased: BOOLEAN>,
+          visit STRUCT<csn: STRING, appointment_ts: STRING, department: STRING, visit_type: STRING, reason: STRING>,
+          research_preference STRUCT<status: STRING, channel: STRING, scope: STRING>
+      event_log:
+        catalog: ${var.catalog}
+        schema: ${resources.schemas.ops.name}
+        name: event_log_research_recruitment
+      tags:
+        module: "03_research_recruitment"

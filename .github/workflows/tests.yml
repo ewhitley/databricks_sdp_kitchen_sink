@@ -1,0 +1,25 @@
+# Free on public repositories. Runs the library's unit tests (no Databricks workspace needed)
+# and checks that the generated dashboard resource is up to date.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Unit tests
+        run: uv run --isolated --no-project --python 3.12 --with pytest --with pyyaml --with faker python -m pytest -q tests
+      - name: Build the wheel
+        run: cd src/lib && uv build --wheel
+      - name: Dashboard resource is regenerated from the JSON
+        run: |
+          python3 src/dashboards/build_dashboard_resource.py
+          git diff --exit-code resources/80_dashboard.yml

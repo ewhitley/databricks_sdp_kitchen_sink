@@ -1,0 +1,20 @@
+# Lakeflow Designer "visual data prep" run as a job (a notebook task under the hood; the Jobs UI
+# shows it as a "Visual data prep" task). The .designer.ipynb holds no environment names: its
+# `catalog` and `bi_schema` parameters are supplied here from bundle variables / resources.
+resources:
+  jobs:
+    designer_payer_contract_explorer:
+      name: "SDP Kitchen Sink | 82 Designer: payer contract explorer"
+      description: "Visual data prep: departments where a payer paid below contract this year -> bi.designer_payer_underpayment."
+      tags:
+        module: "82_designer"
+      max_concurrent_runs: 1
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: bi_schema
+          default: ${resources.schemas.bi.name}
+      tasks:
+        - task_key: payer_contract_explorer
+          notebook_task:
+            notebook_path: ../src/designer/payer_contract_explorer.designer.ipynb

@@ -1,0 +1,74 @@
+# =============================================================================
+# Research cohorts — one entry here = one materialized view in the pipeline
+# (cohort_<name>) + a row in the cohort summary + a ClinicalTrials.gov search.
+#
+# To add a cohort during the demo: copy a block, change the name / codes,
+# deploy, and refresh. No pipeline code changes.
+# =============================================================================
+cohorts:
+  type2_diabetes:
+    title: Type 2 diabetes mellitus
+    icd10_prefixes: [E11]
+    min_age: 18
+    max_age: 80
+    min_dx_claims: 2
+    lookback_days: 730
+    trial_search_terms: ["type 2 diabetes"]
+    recruiting_departments: [Endocrinology, Primary Care]
+
+  major_depression:
+    title: Major depressive disorder
+    icd10_prefixes: [F32, F33]
+    exclude_icd10_prefixes: [F32A]   # "depression, unspecified" is too vague for most protocols
+    min_age: 18
+    max_age: 75
+    min_dx_claims: 2
+    trial_search_terms: ["major depressive disorder"]
+    recruiting_departments: [Behavioral Health]
+
+  copd:
+    title: Chronic obstructive pulmonary disease
+    icd10_prefixes: [J44]
+    min_age: 40
+    max_age: 85
+    min_dx_claims: 1
+    trial_search_terms: ["COPD"]
+    recruiting_departments: [Pulmonology, Primary Care]
+
+  hypertension:
+    title: Essential hypertension
+    icd10_prefixes: [I10]
+    min_age: 18
+    max_age: 85
+    min_dx_claims: 2
+    trial_search_terms: ["hypertension"]
+    recruiting_departments: [Cardiology, Primary Care]
+
+  obesity:
+    title: Obesity
+    icd10_prefixes: [E66, Z684]   # Z68.4x = BMI 40+
+    min_age: 18
+    max_age: 70
+    min_dx_claims: 1
+    trial_search_terms: ["obesity"]
+    recruiting_departments: [Endocrinology, Primary Care]
+
+  chronic_low_back_pain:
+    title: Chronic low back pain
+    icd10_prefixes: [M545]
+    min_age: 18
+    max_age: 75
+    min_dx_claims: 3
+    trial_search_terms: ["chronic low back pain"]
+    recruiting_departments: [Physical Medicine & Rehab]
+
+  # Flip enabled: true during the demo to show the pipeline graph grow.
+  heart_failure:
+    title: Heart failure
+    icd10_prefixes: [I50]
+    min_age: 30
+    max_age: 90
+    min_dx_claims: 1
+    trial_search_terms: ["heart failure"]
+    recruiting_departments: [Cardiology]
+    enabled: false

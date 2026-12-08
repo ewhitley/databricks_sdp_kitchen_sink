@@ -1,0 +1,22 @@
+# =============================================================================
+# Reference ("seed") data registry — each entry becomes a materialized view.
+# Files live next to this YAML in config/reference/ and are deployed with the bundle,
+# so code reviewers see reference-data changes in the same pull request as logic changes.
+# (dbt users: this is the SDP equivalent of `dbt seed`.)
+# =============================================================================
+reference_tables:
+  icd10_chapters:
+    path: reference/icd10_chapters.csv
+    comment: ICD-10-CM chapter ranges (first character + numeric range) with chapter titles.
+    keys: [chapter]
+    not_null: [chapter, code_from, code_to, title]
+  place_of_service:
+    path: reference/place_of_service.csv
+    comment: CMS place-of-service codes (subset).
+    keys: [place_of_service_code]
+    not_null: [place_of_service_code, place_of_service_name]
+  research_departments:
+    path: reference/research_departments.csv
+    comment: Departments with active research coordinators and their contact queue.
+    keys: [department]
+    not_null: [department, coordinator_queue]

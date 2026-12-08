@@ -1,0 +1,26 @@
+# Demo 04 — AI in the pipeline: LLM fact extraction + evaluation, de-identification, UC model scoring.
+resources:
+  pipelines:
+    clinical_ai_pipeline:
+      name: "SDP Kitchen Sink | 04 clinical AI (notes, de-id, segmentation)"
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.clinical_ai.name}
+      serverless: true
+      channel: CURRENT
+      root_path: ../src/pipelines/04_clinical_ai
+      libraries:
+        - glob:
+            include: ../src/pipelines/04_clinical_ai/transformations/**
+      configuration:
+        landing_path: /Volumes/${var.catalog}/${resources.schemas.raw.name}/${resources.volumes.landing.name}
+        raw_schema_fqn: ${var.catalog}.${resources.schemas.raw.name}
+        llm_endpoint: ${var.llm_endpoint}
+        deid_salt: ${var.deid_salt}
+        patient_features_table: ${var.catalog}.${resources.schemas.claims.name}.patient_utilization_features
+        segmentation_model_uri: models:/${var.catalog}.${resources.schemas.clinical_ai.name}.${resources.registered_models.patient_segmentation.name}@champion
+      event_log:
+        catalog: ${var.catalog}
+        schema: ${resources.schemas.ops.name}
+        name: event_log_clinical_ai
+      tags:
+        module: "04_clinical_ai"

@@ -1,0 +1,60 @@
+# Genie space over the serving-layer views. Defined inline (not a .geniespace.json file) so table
+# names can use bundle variables - no catalog/schema names are stored in the repo.
+# The PHI outreach queue is intentionally NOT exposed to Genie.
+resources:
+  genie_spaces:
+    sdp_kitchen_sink_genie:
+      title: "SDP Kitchen Sink - ask about finance, cohorts and recruitment"
+      description: "Natural-language Q&A over the demo gold layer (synthetic data)."
+      warehouse_id: ${var.warehouse_id}
+      serialized_space:
+        version: 2
+        config:
+          sample_questions:
+            - id: "01f1f2500000000000000000000000a1"
+              question: ["Which payer types were paid below contract this year, and by how much?"]
+            - id: "01f1f2500000000000000000000000a2"
+              question: ["Show monthly allowed amount by payer type for the last 12 months"]
+            - id: "01f1f2500000000000000000000000a3"
+              question: ["Which research cohort has the most patients eligible with an upcoming visit?"]
+            - id: "01f1f2500000000000000000000000a4"
+              question: ["What are the top 10 ICD-10 categories by allowed amount per patient?"]
+            - id: "01f1f2500000000000000000000000a5"
+              question: ["Which trials did the AI judge as not relevant to their cohort, and why?"]
+        data_sources:
+          tables:
+            - identifier: ${var.catalog}.${resources.schemas.bi.name}.ai_extraction_accuracy
+              description: ["Accuracy of LLM extraction of clinical facts from notes vs ground truth, per field and model."]
+            - identifier: ${var.catalog}.${resources.schemas.bi.name}.cohort_summary
+              description: ["Size and demographics of each research cohort (claims-based phenotypes defined in YAML)."]
+            - identifier: ${var.catalog}.${resources.schemas.bi.name}.condition_cost_drivers
+              description: ["Allowed amounts and patient counts per 3-character ICD-10 category and payer type."]
+            - identifier: ${var.catalog}.${resources.schemas.bi.name}.contract_variance
+              description: ["Actual vs contract-expected allowed amounts by month, payer type, claim type and department. Negative variance means paid below contract."]
+            - identifier: ${var.catalog}.${resources.schemas.bi.name}.exclusion_reasons
+              description: ["Why research cohort members were excluded from trials, by cohort and reason."]
+            - identifier: ${var.catalog}.${resources.schemas.bi.name}.finance_monthly
+              description: ["Monthly charges, allowed amounts, claims and patients by payer type, claim type, department and affiliation."]
+            - identifier: ${var.catalog}.${resources.schemas.bi.name}.patient_segments
+              description: ["Patient segments from a clustering model, with AI-written persona names and utilization statistics."]
+            - identifier: ${var.catalog}.${resources.schemas.bi.name}.recruiting_trials
+              description: ["Recruiting ClinicalTrials.gov studies per cohort with an AI judgment of relevance and a plain-language summary."]
+            - identifier: ${var.catalog}.${resources.schemas.bi.name}.recruitment_funnel
+              description: ["Counts of patient x trial pairs per recruitment stage, by cohort and trial (nct_id)."]
+        instructions:
+          text_instructions:
+            - id: "01f1f2500000000000000000000000b1"
+              content:
+                - "All data is synthetic or from a public de-identified sample; claim dates were shifted forward to the present. "
+                - "Money columns are in USD. allowed_to_charge_ratio and failure/accuracy values are fractions between 0 and 1. "
+                - "payer_type values: COMMERCIAL, MEDICAID, MEDICARE, MEDICARE SUPPLEMENT, UNSPECIFIED. claim_type is Professional/Institutional in finance_monthly and P/I in contract_variance. "
+                - "In recruitment_funnel, counts are patient x trial pairs, not distinct patients; say so in answers. "
+                - "'This year' means year(current_date()). Prefer finance_monthly for spend trends and contract_variance for underpayment questions."
+          example_question_sqls:
+            - id: "01f1f2500000000000000000000000c1"
+              question: ["Which payer types were paid below contract this year?"]
+              sql:
+                - "SELECT payer_type, claim_type, sum(actual_allowed) AS actual, sum(expected_allowed) AS expected, sum(variance) AS variance\n"
+                - "FROM ${var.catalog}.${resources.schemas.bi.name}.contract_variance\n"
+                - "WHERE year(service_month) = year(current_date())\n"
+                - "GROUP BY ALL HAVING sum(variance) < 0 ORDER BY variance"

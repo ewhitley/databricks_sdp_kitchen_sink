@@ -1,0 +1,68 @@
+# =============================================================================
+# SDP Kitchen Sink — Declarative Automation Bundle (DAB)
+#
+# Nothing workspace-specific lives in this file. Supply values at deploy time:
+#   * CLI profile:  databricks bundle deploy --profile <your-profile>
+#   * Variables:    .databricks/bundle/<target>/variable-overrides.json  (gitignored)
+#                   or BUNDLE_VAR_<name>=... environment variables
+#                   or --var="catalog=my_catalog"
+# See README.md → "Configure".
+# =============================================================================
+bundle:
+  name: sdp_kitchen_sink
+
+include:
+  - resources/*.yml
+
+# A shared Python wheel (src/lib) used by several pipelines and jobs.
+# See guides/09_environments_and_wheels.md for why (and when not) to do this.
+artifacts:
+  kitchen_sink_lib:
+    type: whl
+    path: ./src/lib
+    build: uv build --wheel
+    # Serverless caches dependencies by file name; a unique version per deploy forces a reinstall.
+    dynamic_version: true
+
+variables:
+  # ---- Required (no defaults on purpose: keep the public repo workspace-agnostic) ----
+  catalog:
+    description: Unity Catalog catalog that will hold every demo schema.
+  schema_prefix:
+    description: Prefix for the demo schemas (e.g. "sdp_ks" -> sdp_ks_claims, sdp_ks_research, ...).
+  warehouse_name:
+    description: Display name of the SQL warehouse used by the dashboard and Genie space.
+
+  # ---- Derived (do not set) ----
+  warehouse_id:
+    description: SQL warehouse ID, looked up from warehouse_name at deploy time.
+    lookup:
+      warehouse: ${var.warehouse_name}
+
+  # ---- Optional, safe defaults ----
+  llm_endpoint:
+    description: Foundation-model serving endpoint used by AI Functions (ai_query) in the pipelines.
+    default: databricks-claude-haiku-4-5
+  phi_reader_group:
+    description: >
+      Account group whose members may see unmasked PHI (names, phone, email) and
+      "restricted" (VIP / employee) patients. Everyone else sees masked values.
+    default: sdp_ks_phi_readers
+  deid_salt:
+    description: >
+      Salt for hashing MRNs into research keys in de-identified tables. Override per environment
+      (in production, read it from a secret scope instead of a variable).
+    default: change-me-per-environment
+  outreach_window_days:
+    description: Only queue research candidates with an appointment within this many days.
+    default: "14"
+
+targets:
+  # Demo only: a single development target. Add a production target (mode: production,
+  # service principal run_as, shared root_path) if you adapt this for real use.
+  dev:
+    mode: development # prefixes resource names (and schemas) per developer, pauses schedules
+    default: true
+    presets:
+      tags:
+        demo: sdp_kitchen_sink

@@ -1,0 +1,25 @@
+# Event-driven refresh: when new Epic event files land in the volume, refresh the AI + research pipelines.
+# NOTE: `mode: development` pauses triggers. Unpause this job in the UI (or deploy to a
+# non-development target) for the live demo; pause it again afterwards.
+resources:
+  jobs:
+    research_on_file_arrival:
+      name: "SDP Kitchen Sink | 31 refresh research on Epic file arrival"
+      description: "File-arrival trigger on the Epic landing folder -> incremental refresh of clinical AI + research pipelines."
+      tags:
+        module: "03_research"
+      trigger:
+        file_arrival:
+          url: /Volumes/${var.catalog}/${resources.schemas.raw.name}/${resources.volumes.landing.name}/epic_events/
+          min_time_between_triggers_seconds: 120
+          wait_after_last_change_seconds: 75
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: clinical_ai
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.clinical_ai_pipeline.id}
+        - task_key: research_recruitment
+          depends_on:
+            - task_key: clinical_ai
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.research_recruitment.id}

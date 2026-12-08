@@ -1,0 +1,34 @@
+# Run during the demo to make "new" Epic events arrive. The file-arrival job (31_*) reacts to them.
+resources:
+  jobs:
+    epic_event_simulator:
+      name: "SDP Kitchen Sink | Simulate Epic registration events"
+      description: "Drops a fresh batch of ADT^A04/A08 + research-preference events (and optionally notes / a provider snapshot) into the landing volume."
+      tags:
+        module: "03_research"
+      parameters:
+        - name: appointments
+          default: "120"
+        - name: release_provider_snapshot
+          default: "false"
+        - name: new_notes
+          default: "0"
+      environments:
+        - environment_key: synth
+          spec:
+            environment_version: "4"
+            dependencies:
+              - ../src/lib/dist/*.whl
+              - faker>=30,<40
+      tasks:
+        - task_key: simulate
+          environment_key: synth
+          spark_python_task:
+            python_file: ../src/jobs/simulate_epic_events.py
+            parameters:
+              - --catalog=${var.catalog}
+              - --raw-schema=${resources.schemas.raw.name}
+              - --volume=${resources.volumes.landing.name}
+              - --appointments={{job.parameters.appointments}}
+              - --release-provider-snapshot={{job.parameters.release_provider_snapshot}}
+              - --new-notes={{job.parameters.new_notes}}
